@@ -3,6 +3,10 @@ import { type ApiKeyInsert, type ApiKeyRow, supabase } from "@/supabase/client";
 import useBoundStore from "@/stores/useBoundStore";
 import { queryKeys } from "./queryKeys";
 
+// Returned by useCreateApiKey. Includes the plaintext `key` which is only
+// visible at creation time — after this, only key_encrypted (HMAC) is stored.
+export type CreatedApiKey = ApiKeyRow & { key: string };
+
 export function useApiKeys() {
   const userId = useBoundStore((state) => state.ui.user?.id);
   const orgId = useBoundStore((state) => state.ui.activeOrgId);
@@ -46,20 +50,31 @@ export function useCreateApiKey() {
   const orgId = useBoundStore((state) => state.ui.activeOrgId);
 
   return useMutation({
-    mutationFn: async (data: Omit<ApiKeyInsert, "key" | "organization_id">) => {
+    mutationFn: async (
+      data: Omit<ApiKeyInsert, "key_encrypted" | "organization_id">,
+    ): Promise<CreatedApiKey> => {
       if (!orgId) throw new Error("No active organization");
 
-      // Simple key generation logic
+      // Generate plaintext client-side and send it to the RPC, which HMACs it
+      // for storage. The plaintext is returned ONCE so the UI can show it to
+      // the user — after this RPC call it cannot be recovered.
       const key = `sk_${crypto.randomUUID().replace(/-/g, "")}`;
 
-      const { data: apiKey } = await supabase
-        .from("api_keys")
-        .insert({ ...data, organization_id: orgId, key })
-        .select()
-        .single()
+      const { data: rows } = await supabase
+        .rpc("create_api_key", {
+          p_organization_id: orgId,
+          p_role: data.role ?? "member",
+          p_name: data.name,
+          p_plaintext: key,
+        })
         .throwOnError();
 
-      return apiKey;
+      const row = rows?.[0];
+      if (!row) throw new Error("create_api_key returned no row");
+
+      // Surface plaintext under `key` for the UI; callers should show and
+      // copy it immediately (it is not stored in the DB).
+      return { ...(row as unknown as ApiKeyRow), key };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys.all(orgId) });

@@ -1095,10 +1095,12 @@ function OpenBSPMCPClientEditor<T extends FieldValues>({
   useEffect(() => {
     if (!isOwner || autoAuthDone || hasToken || !apiKeys) return;
 
+    // api_keys are stored as HMAC — plaintext is only available at creation
+    // time. If the named key doesn't exist yet we create a fresh one; if one
+    // already exists under this name we can't recover its plaintext, so we
+    // leave autoAuthDone flagged and let the user configure manually.
     const existing = apiKeys.find((k) => k.name === "OpenBSP MCP");
     if (existing) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      setValue(`extra.tools.${index}.config.headers.authorization` as any, `Bearer ${existing.key}` as any, { shouldDirty: true });
       setAutoAuthDone(true);
     } else {
       createApiKey({ name: "OpenBSP MCP", role: "member" }).then((newKey) => {
