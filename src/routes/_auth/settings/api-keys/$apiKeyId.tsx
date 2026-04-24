@@ -6,8 +6,6 @@ import { useCurrentAgent } from "@/queries/useAgents";
 import { useForm } from "react-hook-form";
 import SectionBody from "@/components/SectionBody";
 import type { ApiKeyUpdate } from "@/supabase/client";
-import { useState } from "react";
-import { Copy, Check } from "lucide-react";
 
 export const Route = createFileRoute("/_auth/settings/api-keys/$apiKeyId")({
   component: ApiKeyDetail,
@@ -25,15 +23,6 @@ function ApiKeyDetail() {
   const { register } = useForm<ApiKeyUpdate>({
     values: apiKey,
   });
-  const [copied, setCopied] = useState(false);
-
-  function copyKey() {
-    if (apiKey?.key) {
-      navigator.clipboard.writeText(apiKey.key);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  }
 
   return apiKey && (
     <>
@@ -80,25 +69,8 @@ function ApiKeyDetail() {
 
           <label>
             <div className="label">{t("Clave")}</div>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                className="text"
-                readOnly
-                {...register("key")}
-              />
-              <button
-                type="button"
-                className="p-[8px] hover:bg-muted rounded-full shrink-0"
-                title={t("Copiar clave")}
-                onClick={copyKey}
-              >
-                {copied ? (
-                  <Check className="w-[20px] h-[20px] text-primary" />
-                ) : (
-                  <Copy className="w-[20px] h-[20px] text-muted-foreground" />
-                )}
-              </button>
+            <div className="text-[14px] text-muted-foreground">
+              {t("Por seguridad, la clave sólo se muestra una vez al crearla. Si la perdiste, crea una nueva.")}
             </div>
           </label>
         </form>
